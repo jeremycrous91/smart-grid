@@ -1,0 +1,944 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dashboard Énergie — Vue globale & Utilisateur</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#1F1630; /* Violet profond assombri */
+      --panel: rgba(91,45,139,.35); /* Violet profond */
+      --panel2: rgba(91,45,139,.45);
+      --stroke: rgba(242,140,40,.35); /* Orange énergie */
+      --text: rgba(255,255,255,.92);
+      --muted: rgba(255,255,255,.65);
+      --muted2: rgba(255,255,255,.45);
+      --accent:#F28C28; /* Orange énergie */
+      --good:#2F80ED; /* Bleu confiance */
+      --warn:#F28C28;
+      --danger:#E53935;
+      --shadow: 0 18px 50px rgba(31,22,48,.65);
+      --radius: 18px;
+    }
+    
+  [data-theme="light"]{
+      --bg:#CAB9D2; /* Violet très clair (fond principal) */
+      --panel:#FFFFFF;
+      --panel2:#F1ECF6;
+      --stroke:#E0E0E0; /* Gris clair */
+      --text:#1C1C1C; /* Noir texte */
+      --muted:#555555;
+      --muted2:#777777;
+      --accent:#5B2D8B; /* Violet profond */
+      --good:#2F80ED; /* Bleu confiance */
+      --warn:#F28C28; /* Orange énergie */
+      --danger:#E53935;
+      --shadow: 0 14px 32px rgba(91,45,139,.15);
+  }
+
+    *{ box-sizing:border-box }
+    html,body{ height:100% }
+    body{
+      margin:0;
+      font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial;
+      color: var(--text);
+      background: var(--bg);
+    }
+
+    .app{
+      display:grid;
+      grid-template-columns: 280px 1fr;
+      min-height:100vh;
+    }
+
+    /* Sidebar */
+    .sidebar{
+      position:sticky;
+      top:0;
+      height:100vh;
+      padding:18px;
+      border-right: 1px solid var(--stroke);
+      background: var(--bg);
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+    }
+
+    .brand{
+      display:flex;
+      align-items:center;
+      gap:12px;
+      padding:12px;
+      border-radius: 16px;
+      background: var(--panel);
+      border: 1px solid var(--stroke);
+      box-shadow: var(--shadow);
+    }
+
+    .logo{
+      width:38px; height:38px;
+      border-radius: 14px;
+      background: conic-gradient(from 180deg, var(--accent), #3b82f6, var(--good), var(--accent));
+      display:grid; place-items:center;
+      box-shadow: 0 10px 28px rgba(124,92,255,.22);
+      flex: 0 0 auto;
+    }
+
+    .brand strong{ font-weight:900; letter-spacing:-.02em }
+    .brand small{ display:block; color:var(--muted); font-weight:700; margin-top:2px }
+
+    .nav{ display:flex; flex-direction:column; gap:8px; }
+    .nav button{
+      all:unset;
+      cursor:pointer;
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      padding:12px;
+      border-radius: 14px;
+      border: 1px solid transparent;
+      background: transparent;
+      transition: transform .12s ease, background .12s ease, border-color .12s ease;
+    }
+    .nav button:hover{ background: var(--panel); border-color: var(--stroke); transform: translateY(-1px); }
+    .nav button[aria-current="page"]{
+      background: linear-gradient(135deg, rgba(124,92,255,.18), rgba(59,130,246,.10));
+      border:1px solid rgba(124,92,255,.35);
+    }
+
+    .left{ display:flex; align-items:center; gap:10px; min-width:0; }
+    .pill{
+      font-size:12px;
+      color: var(--muted);
+      border:1px solid var(--stroke);
+      padding:4px 8px;
+      border-radius:999px;
+      background: rgba(255,255,255,.02);
+      white-space:nowrap;
+    }
+
+    .sidebar-footer{ margin-top:auto; display:flex; flex-direction:column; gap:10px; }
+
+    .mode-toggle{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      padding:12px;
+      border-radius: 16px;
+      background: var(--panel);
+      border:1px solid var(--stroke);
+    }
+
+    .switch{
+      width:46px; height:28px;
+      background: rgba(255,255,255,.10);
+      border:1px solid var(--stroke);
+      border-radius:999px;
+      position:relative;
+      cursor:pointer;
+      flex: 0 0 auto;
+    }
+    .switch::after{
+      content:"";
+      position:absolute;
+      top:50%; left:4px;
+      width:20px; height:20px;
+      border-radius:999px;
+      transform: translateY(-50%);
+      background: linear-gradient(180deg, rgba(255,255,255,.95), rgba(255,255,255,.75));
+      box-shadow: 0 12px 24px rgba(0,0,0,.25);
+      transition:left .18s ease;
+    }
+    .switch[aria-checked="true"]::after{ left:22px; }
+
+    .hint{ color: var(--muted2); font-size:12px; line-height:1.35; }
+
+    /* Main */
+    .main{ padding: 22px 22px 40px; background: var(--bg); }
+
+    .topbar{
+      display:flex;
+      gap:14px;
+      align-items:flex-start;
+      justify-content:space-between;
+      margin-bottom: 14px;
+      flex-wrap:wrap;
+    }
+
+    .headline{ display:flex; flex-direction:column; gap:6px; }
+    .headline h1{ margin:0; font-size: 20px; letter-spacing: -.02em; }
+    .headline p{ margin:0; color: var(--muted); font-size: 13px; }
+
+    .controls{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; justify-content:flex-end; }
+
+    .chip, .btn, select{
+      border-radius: 999px;
+      padding: 10px 12px;
+      border: 1px solid var(--stroke);
+      background: var(--panel);
+      color: var(--text);
+      font-weight: 700;
+      font-size: 13px;
+      box-shadow: 0 10px 26px rgba(0,0,0,.12);
+    }
+
+    select{
+      appearance:none;
+      padding-right: 34px;
+      background-image:
+        linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+        linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+      background-position:
+        calc(100% - 18px) 50%,
+        calc(100% - 12px) 50%;
+      background-size: 6px 6px, 6px 6px;
+      background-repeat:no-repeat;
+    }
+
+    .btn{ cursor:pointer; transition: transform .12s ease, border-color .12s ease; }
+    .btn:hover{ transform: translateY(-1px); border-color: rgba(124,92,255,.35); }
+
+    .grid{ display:grid; gap:14px; }
+    .kpis{ grid-template-columns: repeat(12, 1fr); }
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.04));
+      border:1px solid var(--stroke);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+
+    [data-theme="light"] .card{
+      background: linear-gradient(180deg, rgba(255,255,255,1), rgba(255,255,255,.86));
+    }
+
+    .card .inner{ padding: 14px; }
+
+    .kpi{ grid-column: span 3; display:flex; flex-direction:column; gap:10px; min-height: 110px; }
+    .kpi .row{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .kpi .label{ color: var(--muted); font-weight:800; font-size:12px; letter-spacing:.02em; text-transform: uppercase; }
+    .kpi .value{ margin:0; font-size: 22px; letter-spacing:-.02em; font-weight: 900; }
+
+    .delta{
+      font-weight: 900;
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.04);
+      color: var(--muted);
+      white-space:nowrap;
+    }
+    .delta.good{ border-color: rgba(34,197,94,.35); color: rgba(34,197,94,.95); }
+    .delta.warn{ border-color: rgba(245,158,11,.45); color: rgba(245,158,11,.95); }
+
+    .section-title{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      padding: 14px 14px 0;
+    }
+    .section-title h2{ margin:0; font-size: 14px; letter-spacing:-.01em; }
+    .section-title p{ margin:4px 0 0; color: var(--muted); font-size: 12px; }
+
+    .badge{
+      font-size: 12px;
+      font-weight: 900;
+      padding: 6px 10px;
+      border-radius: 999px;
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.04);
+      color: var(--muted);
+      white-space:nowrap;
+    }
+
+    .content{ grid-template-columns: repeat(12, 1fr); align-items:start; }
+    .span-12{ grid-column: span 12; }
+
+    /* Tableau logements */
+    .table{ width:100%; border-collapse: collapse; font-size: 12.5px; }
+    .table thead th{
+      text-align:left;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 900;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--stroke);
+      white-space:nowrap;
+    }
+    .table tbody td{
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(255,255,255,.06);
+      vertical-align: middle;
+      color: var(--text);
+    }
+    [data-theme="light"] .table tbody td{ border-bottom: 1px solid rgba(0,0,0,.06); }
+
+    .status{
+      font-weight: 900;
+      font-size: 12px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      display:inline-flex;
+      align-items:center;
+      gap:6px;
+      border:1px solid var(--stroke);
+      background: rgba(255,255,255,.04);
+      white-space:nowrap;
+    }
+    .status.ok{ color: rgba(34,197,94,.95); border-color: rgba(34,197,94,.35); }
+    .status.attn{ color: rgba(245,158,11,.95); border-color: rgba(245,158,11,.45); }
+    .status.miss{ color: rgba(239,68,68,.95); border-color: rgba(239,68,68,.45); }
+
+    .muted{ color: var(--muted); }
+
+    /* Layout tweaks */
+    .charts{ grid-template-columns: repeat(12, 1fr); align-items:start; }
+    .span-6{ grid-column: span 6; }
+
+    @media (max-width: 1050px){
+      .app{ grid-template-columns: 1fr; }
+      .sidebar{ height:auto; position:relative; }
+    }
+
+    @media (max-width: 980px){
+      .kpi{ grid-column: span 6; }
+      .span-6{ grid-column: span 12; }
+    }
+
+    @media (max-width: 560px){
+      .kpi{ grid-column: span 12; }
+      .controls{ justify-content:flex-start; }
+    }
+
+    @media print{
+      body{ background:#fff !important; }
+      .sidebar{ display:none !important; }
+      .btn, .chip, .switch, select{ display:none !important; }
+      .card{ box-shadow:none !important; }
+      canvas{ max-height: 80mm !important; }
+    }
+  </style>
+</head>
+
+<body data-theme="dark">
+  <div class="app">
+
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="logo" aria-hidden="true">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+            <path d="M12 2l1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2z" stroke="white" stroke-width="1.6" opacity=".95"/>
+          </svg>
+        </div>
+        <div style="min-width:0">
+          <strong>Énergie Dashboard</strong>
+          <small>Démo — données fictives</small>
+        </div>
+      </div>
+
+      <nav class="nav" aria-label="Navigation">
+        <button id="nav-global" aria-current="page" type="button">
+          <span class="left"><span aria-hidden="true">📊</span><span style="font-weight:900">Vue globale</span></span>
+          <span class="pill">200 logements</span>
+        </button>
+        <button id="nav-user" type="button">
+          <span class="left"><span aria-hidden="true">🏠</span><span style="font-weight:900">Vue individuelle</span></span>
+          <span class="pill">Logement 142</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="mode-toggle">
+          <div>
+            <div style="font-weight:900; letter-spacing:-.01em">Mode</div>
+            <div style="color:var(--muted); font-size:12px">Sombre / clair</div>
+          </div>
+          <div id="themeSwitch" class="switch" role="switch" aria-checked="false" tabindex="0" title="Basculer thème"></div>
+        </div>
+        <div class="hint">Astuce : utilise la navigation à gauche pour passer de la vue parc (200 logements) à la vue d’un logement.</div>
+      </div>
+    </aside>
+
+    <main class="main">
+      <!-- GLOBAL VIEW -->
+      <section id="viewGlobal" class="grid">
+        <header class="topbar">
+          <div class="headline">
+            <h1>Vue globale — 200 logements</h1>
+            <p id="subtitleGlobal">Période : <strong><span id="gSubMonth">Novembre</span> <span id="gSubYear">2025</span></strong> · Données fictives (démo)</p>
+          </div>
+          <div class="controls">
+            <span class="chip">🏢 Total parc : 200 logements</span>
+            <select id="gYearSelect" aria-label="Choisir l'année"></select>
+            <select id="gMonthSelect" aria-label="Choisir le mois"></select>
+            <button class="btn" type="button" id="gExportBtn">Exporter (PDF)</button>
+          </div>
+        </header>
+
+        <section class="grid kpis">
+          <article class="card kpi">
+            <div class="inner">
+              <div class="row">
+                <div class="label">Total électricité (mois)</div>
+                <div class="delta good" id="gDElec">—</div>
+              </div>
+              <p class="value" id="gKElec">—</p>
+            </div>
+          </article>
+
+          <article class="card kpi">
+            <div class="inner">
+              <div class="row">
+                <div class="label">Total thermique (mois)</div>
+                <div class="delta warn" id="gDTherm">—</div>
+              </div>
+              <p class="value" id="gKTherm">—</p>
+            </div>
+          </article>
+
+          <article class="card kpi">
+            <div class="inner">
+              <div class="row">
+                <div class="label">Moyenne élec / logement</div>
+                <div class="delta" id="gDAvg">—</div>
+              </div>
+              <p class="value" id="gKAvg">—</p>
+            </div>
+          </article>
+
+          <article class="card kpi">
+            <div class="inner">
+              <div class="row">
+                <div class="label">Coût global (mois)</div>
+                <div class="delta" id="gDCost">—</div>
+              </div>
+              <p class="value" id="gKCost">—</p>
+            </div>
+          </article>
+        </section>
+
+        <section class="grid content" style="margin-top:14px">
+          <article class="card span-12">
+            <div class="section-title">
+              <div>
+                <h2>Consommation journalière (30 jours)</h2>
+                <p>Électricité + Thermique · total sur 200 logements</p>
+              </div>
+              <span class="badge">kWh / jour</span>
+            </div>
+            <div class="inner">
+              <canvas id="gChartDaily30" height="170"></canvas>
+            </div>
+          </article>
+        </section>
+
+        <section class="grid content" style="margin-top:14px">
+          <article class="card span-12">
+            <div class="section-title">
+              <div>
+                <h2>Logements — aperçu (démo)</h2>
+                <p>Identifier rapidement les surconsommations</p>
+              </div>
+              <span class="badge">Top & alertes</span>
+            </div>
+            <div class="inner" style="padding-top:0">
+              <table class="table" aria-label="Tableau logements">
+                <thead>
+                  <tr>
+                    <th>Logement</th>
+                    <th>Surface</th>
+                    <th>kWh élec</th>
+                    <th>kWh therm</th>
+                    <th>kWh/m²</th>
+                    <th>Écart vs N-1 (même mois)</th>
+                    <th>Statut</th>
+                  </tr>
+                </thead>
+                <tbody id="gRows"></tbody>
+              </table>
+              <div class="muted" style="margin-top:10px; font-size:12px"></div>
+            </div>
+          </article>
+        </section>
+      </section>
+
+      <!-- USER VIEW -->
+      <section id="viewUser" class="grid" style="display:none">
+        <header class="topbar">
+          <div class="headline">
+            <h1>Mon logement — consommation énergie</h1>
+            <p id="subtitleUser">Période : <strong><span id="uSubMonth">Novembre</span> <span id="uSubYear">2025</span></strong> · Données fictives (démo)</p>
+          </div>
+          <div class="controls">
+            <span class="chip">🏠 Logement 142</span>
+            <select id="uYearSelect" aria-label="Choisir l'année"></select>
+            <select id="uMonthSelect" aria-label="Choisir le mois"></select>
+            <button class="btn" type="button" id="uExportBtn">Exporter (PDF)</button>
+          </div>
+        </header>
+
+        <section class="grid kpis">
+          <article class="card kpi">
+            <div class="inner">
+              <div class="row">
+                <div class="label">Électricité (mois)</div>
+                <div class="delta good" id="uDElec">—</div>
+              </div>
+              <p class="value" id="uKElec">—</p>
+            </div>
+          </article>
+
+          <article class="card kpi">
+            <div class="inner">
+              <div class="row">
+                <div class="label">Thermique (mois)</div>
+                <div class="delta warn" id="uDTherm">—</div>
+              </div>
+              <p class="value" id="uKTherm">—</p>
+            </div>
+          </article>
+
+          <article class="card kpi">
+            <div class="inner">
+              <div class="row">
+                <div class="label">Moyenne élec (12 mois)</div>
+                <div class="delta" id="uDAvg">moyenne</div>
+              </div>
+              <p class="value" id="uKAvg">—</p>
+            </div>
+          </article>
+
+          <article class="card kpi">
+            <div class="inner">
+              <div class="row">
+                <div class="label">Coût estimé (mois)</div>
+                <div class="delta" id="uDCost">estimation</div>
+              </div>
+              <p class="value" id="uKCost">—</p>
+            </div>
+          </article>
+        </section>
+
+        <section class="grid charts" style="margin-top:14px">
+          <article class="card span-6">
+            <div class="section-title">
+              <div>
+                <h2>Évolution électricité</h2>
+                <p>Consommation mensuelle sur 12 mois</p>
+              </div>
+              <span class="badge">kWh</span>
+            </div>
+            <div class="inner">
+              <canvas id="uChartElec12" height="170"></canvas>
+            </div>
+          </article>
+
+          <article class="card span-6">
+            <div class="section-title">
+              <div>
+                <h2>Évolution thermique</h2>
+                <p>Consommation mensuelle sur 12 mois</p>
+              </div>
+              <span class="badge">kWh</span>
+            </div>
+            <div class="inner">
+              <canvas id="uChartTherm12" height="170"></canvas>
+            </div>
+          </article>
+
+          <article class="card span-12">
+            <div class="section-title">
+              <div>
+                <h2>Lecture rapide (démo)</h2>
+              </div>
+              <span class="badge">Présentation</span>
+            </div>
+            <div class="inner" style="padding-top:10px">
+              <ul style="margin:0; padding-left:18px; line-height:1.55">
+                <li><strong>Électricité</strong> : variations liées aux usages (cuisson, électroménager, veilles).</li>
+                <li><strong>Thermique</strong> : saisonnalité plus marquée (chauffage) avec hausse en hiver.</li>
+                <li><strong>Coût</strong> : estimation simple à partir d’un tarif (modifiable en démo).</li>
+              </ul>
+            </div>
+          </article>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    // -------------------------
+    // Config commune
+    // -------------------------
+    const monthNames = ['Janvier','Février','Mars','Avril','Mai','Juin','Juillet','Août','Septembre','Octobre','Novembre','Décembre'];
+    const monthShort = ['Jan','Fév','Mar','Avr','Mai','Juin','Juil','Août','Sep','Oct','Nov','Déc'];
+
+    const fr = (n) => n.toLocaleString('fr-FR');
+
+    // Charts figés (pas d’animations)
+    const commonOpts = {
+      responsive: true,
+      maintainAspectRatio: false,
+      animation: { duration: 0 },
+      transitions: { active: { animation: { duration: 0 } } },
+      plugins: {
+        legend: { display: true, labels: { boxWidth: 10, boxHeight: 10 } },
+        tooltip: { enabled: true }
+      },
+      scales: {
+        x: { grid: { display: false } },
+        y: { grid: { color: 'rgba(255,255,255,.08)' } }
+      }
+    };
+
+    function setTextKpi(id, value, unit){
+      const el = document.getElementById(id);
+      el.innerHTML = `${fr(value)} <span style="font-size:14px; color:var(--muted)">${unit}</span>`;
+    }
+
+    function setDelta(el, pct, labelYear){
+      el.classList.remove('good','warn');
+      if(pct === null || !Number.isFinite(pct)){
+        el.textContent = `— vs ${labelYear}`;
+        return;
+      }
+      const arrow = pct < 0 ? '▼' : (pct > 0 ? '▲' : '•');
+      const abs = Math.abs(pct);
+      const rounded = abs >= 10 ? Math.round(abs) : Math.round(abs * 10) / 10;
+      const sign = pct < 0 ? '−' : (pct > 0 ? '+' : '');
+      el.textContent = `${arrow} ${sign}${rounded}% vs ${labelYear}`;
+      if(pct < 0) el.classList.add('good');
+      if(pct > 0) el.classList.add('warn');
+    }
+
+    // -------------------------
+    // Theme toggle (commun)
+    // -------------------------
+    const themeSwitch = document.getElementById('themeSwitch');
+    const root = document.body;
+
+    function setTheme(theme){
+      root.setAttribute('data-theme', theme);
+      themeSwitch.setAttribute('aria-checked', String(theme === 'light'));
+      localStorage.setItem('dashboard_theme', theme);
+    }
+
+    const storedTheme = localStorage.getItem('dashboard_theme');
+    if(storedTheme) setTheme(storedTheme);
+
+    themeSwitch.addEventListener('click', () => {
+      const cur = root.getAttribute('data-theme') || 'dark';
+      setTheme(cur === 'dark' ? 'light' : 'dark');
+    });
+
+    themeSwitch.addEventListener('keydown', (e) => {
+      if(e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        themeSwitch.click();
+      }
+    });
+
+    // -------------------------
+    // Navigation (sidebar)
+    // -------------------------
+    const navGlobal = document.getElementById('nav-global');
+    const navUser = document.getElementById('nav-user');
+    const viewGlobal = document.getElementById('viewGlobal');
+    const viewUser = document.getElementById('viewUser');
+
+    function show(which){
+      const isGlobal = which === 'global';
+      viewGlobal.style.display = isGlobal ? 'grid' : 'none';
+      viewUser.style.display = isGlobal ? 'none' : 'grid';
+      navGlobal.setAttribute('aria-current', isGlobal ? 'page' : 'false');
+      navUser.setAttribute('aria-current', !isGlobal ? 'page' : 'false');
+    }
+
+    navGlobal.addEventListener('click', () => show('global'));
+    navUser.addEventListener('click', () => show('user'));
+
+    // -------------------------
+    // Vue globale — données + UI
+    // -------------------------
+    const HOUSING_COUNT = 200;
+
+    // Tableau logements (démo) — surfaces fixées à 75 m², sans lettres A/B/C
+    const demoApartments = [
+      { id: '142', m2: 75, elec: 1420, therm: 1980, kwhm2: 45.3, delta: '+120%', status: '⚠️ Surconso', statusClass: 'attn' },
+      { id: '087', m2: 75, elec: 1250, therm: 1490, kwhm2: 36.5, delta: '+95%',  status: '⚠️ Surconso', statusClass: 'attn' },
+      { id: '019', m2: 75, elec: 980,  therm: 1605, kwhm2: 34.5, delta: '+25%',  status: '✅ Normal',  statusClass: 'ok'   },
+      { id: '199', m2: 75, elec: 410,  therm: 920,  kwhm2: 17.7, delta: '−8%',   status: '✅ Normal',  statusClass: 'ok'   },
+      { id: '055', m2: 75, elec: 660,  therm: 2210, kwhm2: 38.3, delta: '+10%',  status: '✅ Normal',  statusClass: 'ok'   },
+      { id: '166', m2: 75, elec: 0,    therm: 0,    kwhm2: 0,    delta: '—',     status: '⛔ Manquant', statusClass: 'miss' },
+    ];
+
+    const gRowsEl = document.getElementById('gRows');
+    if(gRowsEl){
+      gRowsEl.innerHTML = demoApartments.map(a => {
+        const elecTxt = a.elec ? a.elec.toLocaleString('fr-FR') : '—';
+        const thermTxt = a.therm ? a.therm.toLocaleString('fr-FR') : '—';
+        const kwhm2Txt = a.kwhm2 ? a.kwhm2.toFixed(1) : '—';
+        return `
+          <tr>
+            <td><strong>${a.id}</strong></td>
+            <td>${a.m2} m²</td>
+            <td>${elecTxt}</td>
+            <td>${thermTxt}</td>
+            <td>${kwhm2Txt}</td>
+            <td class="muted">${a.delta} <span class="muted">vs même mois N-1</span></td>
+            <td><span class="status ${a.statusClass}">${a.status}</span></td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // Totaux mensuels (kWh) pour le parc (200 logements)
+    const totalsByYear = {
+      2024: {
+        elec:  [108000,112500,110800,109200,106800,101400, 97200, 96000, 99000,103500,109800,118200],
+        therm: [240000,272000,288000,260000,210000,150000, 72000, 52000, 60000,110000,168000,220000]
+      },
+      2025: {
+        elec:  [110500,116000,114500,112000,108500,103000, 98500, 97200,100500,105500,112000,121000],
+        therm: [255000,290000,305000,275000,220000,160000, 76000, 56000, 65000,120000,182000,235000]
+      }
+    };
+
+    const gYearSelect = document.getElementById('gYearSelect');
+    const gMonthSelect = document.getElementById('gMonthSelect');
+    const gSubMonth = document.getElementById('gSubMonth');
+    const gSubYear = document.getElementById('gSubYear');
+
+    const today = new Date();
+    const currentYear = today.getFullYear();
+    const currentMonthIdx = today.getMonth();
+
+    for(let y = 2024; y <= currentYear; y++){
+      const opt = document.createElement('option');
+      opt.value = String(y);
+      opt.textContent = String(y);
+      gYearSelect.appendChild(opt);
+    }
+
+    monthNames.forEach((m, i) => {
+      const opt = document.createElement('option');
+      opt.value = String(i);
+      opt.textContent = m;
+      gMonthSelect.appendChild(opt);
+    });
+
+    const gDefaultYear = totalsByYear[currentYear] ? currentYear : Math.max(...Object.keys(totalsByYear).map(Number));
+    gYearSelect.value = String(gDefaultYear);
+    gMonthSelect.value = String(currentMonthIdx);
+
+    const priceKwhElec = 0.23;  // € / kWh
+    const priceKwhTherm = 0.10; // € / kWh
+
+    function computeCost(totalElec, totalTherm){
+      return Math.round((totalElec * priceKwhElec + totalTherm * priceKwhTherm) * 100) / 100;
+    }
+
+    const days30 = Array.from({length: 30}, (_, i) => `${i+1}`);
+
+    function makeDailyFromTotal(totalMonth, noisePct){
+      const base = totalMonth / 30;
+      const out = [];
+      for(let i=0; i<30; i++){
+        const wave = 1 + 0.10 * Math.sin((i/30) * Math.PI * 2);
+        const noise = 1 + (Math.random()*2 - 1) * noisePct;
+        out.push(Math.round(base * wave * noise));
+      }
+      const sum = out.reduce((a,b)=>a+b,0);
+      const ratio = totalMonth / (sum || 1);
+      return out.map(v => Math.max(0, Math.round(v * ratio)));
+    }
+
+    const gChartDaily30 = new Chart(document.getElementById('gChartDaily30'), {
+      type: 'line',
+      data: {
+        labels: days30,
+        datasets: [
+          { label: 'Électricité (kWh)', data: [], borderWidth: 2, pointRadius: 0, tension: .35 },
+          { label: 'Thermique (kWh)', data: [], borderWidth: 2, pointRadius: 0, tension: .35 }
+        ]
+      },
+      options: commonOpts
+    });
+
+    function refreshGlobal(){
+      const y = Number(gYearSelect.value);
+      const mIdx = Number(gMonthSelect.value);
+
+      const yearData = totalsByYear[y] || totalsByYear[Math.max(...Object.keys(totalsByYear).map(Number))];
+      const totalElec = yearData.elec[mIdx];
+      const totalTherm = yearData.therm[mIdx];
+
+      setTextKpi('gKElec', totalElec, 'kWh');
+      setTextKpi('gKTherm', totalTherm, 'kWh');
+      setTextKpi('gKAvg', Math.round(totalElec / HOUSING_COUNT), 'kWh');
+      setTextKpi('gKCost', computeCost(totalElec, totalTherm), '€');
+
+      const prevYear = y - 1;
+      const gDElecEl = document.getElementById('gDElec');
+      const gDThermEl = document.getElementById('gDTherm');
+
+      if(totalsByYear[prevYear]){
+        const prevElec = totalsByYear[prevYear].elec[mIdx];
+        const prevTherm = totalsByYear[prevYear].therm[mIdx];
+        const pctElec = prevElec > 0 ? ((totalElec - prevElec) / prevElec) * 100 : null;
+        const pctTherm = prevTherm > 0 ? ((totalTherm - prevTherm) / prevTherm) * 100 : null;
+        setDelta(gDElecEl, pctElec, prevYear);
+        setDelta(gDThermEl, pctTherm, prevYear);
+      } else {
+        setDelta(gDElecEl, null, prevYear);
+        setDelta(gDThermEl, null, prevYear);
+      }
+
+      gSubMonth.textContent = monthNames[mIdx];
+      gSubYear.textContent = String(y);
+
+      gChartDaily30.data.datasets[0].data = makeDailyFromTotal(totalElec, 0.08);
+      gChartDaily30.data.datasets[1].data = makeDailyFromTotal(totalTherm, 0.10);
+      gChartDaily30.update('none');
+    }
+
+    gYearSelect.addEventListener('change', refreshGlobal);
+    gMonthSelect.addEventListener('change', refreshGlobal);
+    document.getElementById('gExportBtn').addEventListener('click', () => alert('Démo : export PDF (non implémenté)'));
+
+    // -------------------------
+    // Vue utilisateur — données + UI
+    // -------------------------
+    const userDataByYear = {
+      2024: {
+        elec:  [520, 560, 550, 530, 500, 460, 420, 400, 410, 450, 500, 580],
+        therm: [1100, 1350, 1500, 1250, 980, 680, 300, 210, 240, 480, 760, 1050]
+      },
+      2025: {
+        elec:  [540, 600, 590, 560, 520, 480, 430, 410, 420, 460, 520, 610],
+        therm: [1200, 1450, 1600, 1350, 1050, 720, 320, 220, 260, 520, 820, 1150]
+      }
+    };
+
+    const uYearSelect = document.getElementById('uYearSelect');
+    const uMonthSelect = document.getElementById('uMonthSelect');
+    const uSubMonth = document.getElementById('uSubMonth');
+    const uSubYear = document.getElementById('uSubYear');
+
+    for(let y = 2024; y <= currentYear; y++){
+      const opt = document.createElement('option');
+      opt.value = String(y);
+      opt.textContent = String(y);
+      uYearSelect.appendChild(opt);
+    }
+
+    monthNames.forEach((m, i) => {
+      const opt = document.createElement('option');
+      opt.value = String(i);
+      opt.textContent = m;
+      uMonthSelect.appendChild(opt);
+    });
+
+    const uDefaultYear = userDataByYear[currentYear] ? currentYear : Math.max(...Object.keys(userDataByYear).map(Number));
+    uYearSelect.value = String(uDefaultYear);
+    uMonthSelect.value = String(currentMonthIdx);
+
+    function computeAvg(arr){
+      return Math.round(arr.reduce((a,b)=>a+b,0) / arr.length);
+    }
+
+    function computeCostUser(elec, therm){
+      return Math.round((elec * priceKwhElec + therm * priceKwhTherm) * 100) / 100;
+    }
+
+    const uChartElec12 = new Chart(document.getElementById('uChartElec12'), {
+      type: 'line',
+      data: {
+        labels: monthShort,
+        datasets: [{ label: 'Électricité (kWh)', data: userDataByYear[Number(uYearSelect.value)].elec, borderWidth: 2, pointRadius: 2, tension: .35 }]
+      },
+      options: { ...commonOpts, plugins: { ...commonOpts.plugins, legend: { display: false } } }
+    });
+
+    const uChartTherm12 = new Chart(document.getElementById('uChartTherm12'), {
+      type: 'line',
+      data: {
+        labels: monthShort,
+        datasets: [{ label: 'Thermique (kWh)', data: userDataByYear[Number(uYearSelect.value)].therm, borderWidth: 2, pointRadius: 2, tension: .35 }]
+      },
+      options: { ...commonOpts, plugins: { ...commonOpts.plugins, legend: { display: false } } }
+    });
+
+    function refreshUser(){
+      const y = Number(uYearSelect.value);
+      const mIdx = Number(uMonthSelect.value);
+
+      const yearData = userDataByYear[y] || userDataByYear[Math.max(...Object.keys(userDataByYear).map(Number))];
+      const elec12 = yearData.elec;
+      const therm12 = yearData.therm;
+
+      const currentElec = elec12[mIdx];
+      const currentTherm = therm12[mIdx];
+      const avgElec = computeAvg(elec12);
+      const cost = computeCostUser(currentElec, currentTherm);
+
+      setTextKpi('uKElec', currentElec, 'kWh');
+      setTextKpi('uKTherm', currentTherm, 'kWh');
+      setTextKpi('uKAvg', avgElec, 'kWh');
+      setTextKpi('uKCost', cost, '€');
+
+      const prevYear = y - 1;
+      const uDElecEl = document.getElementById('uDElec');
+      const uDThermEl = document.getElementById('uDTherm');
+
+      if(userDataByYear[prevYear]){
+        const prevElec = userDataByYear[prevYear].elec[mIdx];
+        const prevTherm = userDataByYear[prevYear].therm[mIdx];
+        const pctElec = prevElec > 0 ? ((currentElec - prevElec) / prevElec) * 100 : null;
+        const pctTherm = prevTherm > 0 ? ((currentTherm - prevTherm) / prevTherm) * 100 : null;
+        setDelta(uDElecEl, pctElec, prevYear);
+        setDelta(uDThermEl, pctTherm, prevYear);
+      } else {
+        setDelta(uDElecEl, null, prevYear);
+        setDelta(uDThermEl, null, prevYear);
+      }
+
+      uSubMonth.textContent = monthNames[mIdx];
+      uSubYear.textContent = String(y);
+
+      uChartElec12.data.datasets[0].data = elec12;
+      uChartTherm12.data.datasets[0].data = therm12;
+      uChartElec12.update('none');
+      uChartTherm12.update('none');
+    }
+
+    uYearSelect.addEventListener('change', refreshUser);
+    uMonthSelect.addEventListener('change', refreshUser);
+    document.getElementById('uExportBtn').addEventListener('click', () => alert('Démo : export PDF (non implémenté)'));
+
+    // Init
+    refreshGlobal();
+    refreshUser();
+
+    // Mini tests (console)
+    (function runTests(){
+      try{
+        console.assert(gMonthSelect.options.length === 12 && uMonthSelect.options.length === 12, '12 mois requis');
+        console.assert(gYearSelect.options.length >= 1 && uYearSelect.options.length >= 1, 'années requises');
+      } catch(e){
+        console.warn('Tests dashboard: erreur', e);
+      }
+    })();
+  </script>
+</body>
+</html>
